@@ -3,11 +3,12 @@
 #
 #     julia --project=scripts --threads=auto scripts/linear_wave/errors.jl
 #
-# Run `train_sae.jl` first. For a test value μ, with FOM snapshots x⁽ᵗ⁾, t = 0, …, n_t, encoder 𝒫
-# and decoder ℛ,
+# Run `train_sae.jl` first. For a test value μ, with FOM snapshots x⁽ᵗ⁾ = (q⁽ᵗ⁾, p⁽ᵗ⁾),
+# t = 0, …, n_t, encoder 𝒫 and decoder ℛ, let X_q, X_p be the matrices with the columns q⁽ᵗ⁾, p⁽ᵗ⁾
+# and Y_q, Y_p those of an approximation y⁽ᵗ⁾; with the Frobenius norm,
 #
-#     e_proj(μ) = √( Σₜ ‖x⁽ᵗ⁾ - ℛ(𝒫(x⁽ᵗ⁾))‖² / Σₜ ‖x⁽ᵗ⁾‖² ),
-#     e_red(μ)  = √( Σₜ ‖x⁽ᵗ⁾ - ℛ(x_r⁽ᵗ⁾)‖² / Σₜ ‖x⁽ᵗ⁾‖² ),
+#     ε(y) = (‖X_q - Y_q‖ + ‖X_p - Y_p‖) / (‖X_q‖ + ‖X_p‖),
+#     e_proj(μ) = ε(ℛ(𝒫(x⁽ᵗ⁾))),   e_red(μ) = ε(ℛ(x_r⁽ᵗ⁾)),
 #
 # where x_r is the solution of the reduced model `HRedSys` (the Hamiltonian system of H∘ℛ) from
 # 𝒫(x⁽⁰⁾), integrated with the implicit midpoint rule on the time grid of the FOM. These are
@@ -46,7 +47,7 @@ for n in HALF_REDUCED_DIMS
         path = sae_path(n, seed)
         isfile(path) || error("$path is missing; run train_sae.jl first")
         check_sae_metadata(path, n, seed)
-        push!(reductions, ("SAE", n, seed, load(NeuralNetwork, path, architecture(n))))
+        push!(reductions, (ARCH == "sae" ? "SAE" : arch_name(), n, seed, load_network(path, n)))
     end
 end
 

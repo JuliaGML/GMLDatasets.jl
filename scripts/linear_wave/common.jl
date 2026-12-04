@@ -70,7 +70,9 @@ function settings()
         n_epochs = N_EPOCHS, warm_start = WARM_START, batch_size = BATCH_SIZE,
         step_size = STEP_SIZE,
         adam_beta1 = ADAM_BETA1, adam_beta2 = ADAM_BETA2, adam_delta = ADAM_DELTA,
-        precision = "Float64", integrator = "ImplicitMidpoint", smoke = SMOKE)
+        precision = "Float64", integrator = "ImplicitMidpoint", smoke = SMOKE,
+        architecture = ARCH, li_ambient_layers = LI_AMBIENT, biorthogonal = BIORTHOGONAL,
+        li_upscale = LI_UPSCALE)
 end
 
 """
@@ -80,7 +82,7 @@ The symplectic autoencoder from the full dimension `2N` to the reduced dimension
 four gradient layers of width `2N` (upscaled five times) and one PSD-like layer; the decoder is two
 gradient layers of width `2n`, one PSD-like layer and one gradient layer of width `2N`.
 """
-function architecture(n::Integer)
+function sae_architecture(n::Integer)
     SymplecticAutoencoder(2N, 2n;
         n_encoder_layers = 4, n_encoder_blocks = 2,
         n_decoder_layers = 2, n_decoder_blocks = 2,
@@ -88,9 +90,55 @@ function architecture(n::Integer)
         sympnet_upscale = 5, activation = tanh)
 end
 
-function sae_path(n, seed, epochs = N_EPOCHS)
+# `LW_ARCH=leftinverse` trains left-inverse SAEs in place of the SAE: the decoder of `architecture(n)`,
+# two gradient layers of width 2n, the lift and LW_LI_AMBIENT gradient layers of width 2N (1, the
+# decoder's; 5 gives the SAE's number of weights but those of its encoder's PSD-like layer), with the
+# encoder made of the inverses of these layers. `LW_BIORTHOGONAL=1` makes the lift biorthogonal.
+# `LW_LI_UPSCALE` is the upscaling factor of every gradient layer (5, the SAE's; 25 gives the decoder's
+# layers the SAE's number of weights, 1.00 to 1.02 times it for n = 2:15).
+const ARCH = get(ENV, "LW_ARCH", "sae")
+ARCH in ("sae", "leftinverse") || error("LW_ARCH is sae or leftinverse, not $ARCH")
+const LI_AMBIENT = parse(Int, get(ENV, "LW_LI_AMBIENT", "1"))
+const BIORTHOGONAL = parse(Bool, get(ENV, "LW_BIORTHOGONAL", "0"))
+BIORTHOGONAL && ARCH != "leftinverse" && error("LW_BIORTHOGONAL=1 needs LW_ARCH=leftinverse")
+const LI_UPSCALE = parse(Int, get(ENV, "LW_LI_UPSCALE", "5"))
+LI_UPSCALE != 5 && ARCH != "leftinverse" && error("LW_LI_UPSCALE needs LW_ARCH=leftinverse")
+
+function architecture(n::Integer, arch = ARCH)
+    arch == "sae" && return sae_architecture(n)
+    LeftInverseSymplecticAutoencoder(2N, 2n; n_blocks = 2, n_layers = 2,
+        n_ambient_layers = LI_AMBIENT, sympnet_upscale = LI_UPSCALE, activation = tanh,
+        biorthogonal = BIORTHOGONAL)
+end
+
+"The name of the networks of `LW_ARCH`: sae, or li_a1 and li_bio_a5 and so on, with `_u25` for `LW_LI_UPSCALE=25`."
+arch_name(arch = ARCH) = arch == "sae" ? "sae" :
+                         @sprintf("li%s_a%d%s", BIORTHOGONAL ? "_bio" : "", LI_AMBIENT,
+                             LI_UPSCALE == 5 ? "" : "_u$(LI_UPSCALE)")
+
+function sae_path(n, seed, epochs = N_EPOCHS; arch = ARCH)
     joinpath(OUTPUT_DIR, "weights",
-        @sprintf("sae_n%02d_seed%d_e%04d%s.h5", n, seed, epochs, WARM_START ? "_warm" : ""))
+        @sprintf("%s_n%02d_seed%d_e%04d%s.h5", arch_name(arch), n, seed, epochs,
+            WARM_START ? "_warm" : ""))
+end
+
+"""
+    load_network(path, n, arch = ARCH)
+
+The network saved at `path`. A left-inverse SAE has no `Chain` for `load(NeuralNetwork, …)`, so it
+is built and its parameters are read alone.
+"""
+function load_network(path, n, arch = ARCH)
+    arch == "sae" && return load(NeuralNetwork, path, sae_architecture(n))
+    network = NeuralNetwork(architecture(n, arch), CPU(), Float64)
+    ps = GeometricMachineLearning.params(network)
+    ps0 = load(GeometricMachineLearning.NetworkParameters, path)
+    Set(keys(ps)) == Set(keys(ps0)) || error("$path does not hold a network of $(arch_name(arch))")
+    for k in keys(ps), l in keys(ps[k])
+        size(ps[k][l]) == size(ps0[k][l]) || error("$path: $k.$l has another size")
+        copyto!(ps[k][l], ps0[k][l])
+    end
+    network
 end
 
 errors_path(ext) = joinpath(OUTPUT_DIR, "errors" * TAG * "." * ext)
@@ -123,6 +171,7 @@ identity. The network is then the PSD, so training starts from the PSD's error, 
 with respect to the scales is not zero, so the gradient layers become active as it proceeds.
 """
 function warm_start!(network, psd)
+    ARCH == "leftinverse" && return warm_start_left_inverse!(network, psd)
     psd_weights = [p.weight for p in values(psd.params)]
     k = 0
     for (layer, p) in zip(network.model.layers, values(network.params))
@@ -135,6 +184,31 @@ function warm_start!(network, psd)
     end
     k == length(psd_weights) ||
         error("expected $(length(psd_weights)) PSD-like layers, found $k")
+    network
+end
+
+"""
+    warm_start_left_inverse!(network, psd)
+
+The same for a left-inverse SAE: its one lift takes the Stiefel matrix `U` of the PSD's decoder (a
+biorthogonal lift `(U, U)`, which is the same layer), and every gradient layer the scale `0`; its
+encoder is then the PSD's encoder `diag(Uᵀ, Uᵀ)`.
+"""
+function warm_start_left_inverse!(network, psd)
+    U = Matrix(last([p.weight for p in values(psd.params)]))
+    lifts = 0
+    for p in values(GeometricMachineLearning.params(network))
+        if hasproperty(p, :weight) && p.weight isa GeometricMachineLearning.BiorthogonalManifold
+            lifts += 1
+            copyto!(parent(p.weight), hcat(U, U))
+        elseif hasproperty(p, :weight) && p.weight isa GeometricMachineLearning.StiefelManifold
+            lifts += 1
+            copyto!(p.weight.A, U)
+        elseif hasproperty(p, :scale)
+            fill!(p.scale, 0)
+        end
+    end
+    lifts == 1 || error("expected one lift, found $lifts")
     network
 end
 

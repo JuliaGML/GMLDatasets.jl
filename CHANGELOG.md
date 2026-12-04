@@ -10,6 +10,15 @@ breaking release).
 
 ### Added
 
+- **Left-inverse SAEs in `scripts/linear_wave/`.** `LW_ARCH=leftinverse` trains and evaluates
+  `LeftInverseSymplecticAutoencoder` in place of the SAE, with `LW_LI_AMBIENT` gradient layers of
+  width `2N`, every gradient layer upscaled `LW_LI_UPSCALE` times, and a biorthogonal lift with
+  `LW_BIORTHOGONAL=1`; the warm start makes it the PSD. `check_left_inverse.jl` checks the warm
+  start and the left inverse before a run, and `refine_reduction.jl` integrates the reduced model
+  again at a finer step where `H∘ℛ` drifts by more than `LW_REFINE_TOL`. The README's formula for
+  the errors is now the one `GeometricMachineLearning` computes, with the norms of `q` and `p`
+  added, not their squares.
+
 - **`onehotbatch(S, target)`**, which encodes the labels in a chosen element type. The one-argument
   form is unchanged and is now a forwarder to it, so the encoding keeps the label type by default.
   The output uses the same backend as `target`.
