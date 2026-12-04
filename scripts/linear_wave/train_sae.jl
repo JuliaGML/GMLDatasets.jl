@@ -7,7 +7,8 @@
 # With LW_WARM_START=1 (the default) every network starts at the PSD of its dimension
 # (`warm_start!`), so its reconstruction error on the training data starts at the PSD's.
 #
-# Each network is written to `$(LW_OUTPUT_DIR)/weights/sae_nXX_seedS_eEEEE[_warm].h5` after
+# Each network is written to `$(LW_OUTPUT_DIR)/weights/sae_nXX_seedS_eEEEE[_warm].h5` (with
+# `LW_ARCH=leftinverse`, `li_a1_nXX_…` and so on, see `arch_name`) after
 # LW_N_EPOCHS epochs, and after every epoch count in LW_CHECKPOINTS, together with its loss history,
 # the settings and the package versions. A network whose final file exists is skipped, so an
 # interrupted run resumes where it stopped and several processes can share the work by splitting
