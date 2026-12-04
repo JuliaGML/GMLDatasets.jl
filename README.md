@@ -59,7 +59,9 @@ is no data loader of its own: the array is already in the shape `DataLoader` rea
 - `scripts/pendulum/` — `train_sae.jl` trains a symplectic autoencoder on the pendulum data set and
   `plot_dataset.jl` draws the data set and the integrator's energy error. Training covers both sides
   of the separatrix, uses CUDA when available, and saves its result with HDF5; neither script needs a
-  download.
+  download. `fit_vector_field.jl` trains SAEs and left-inverse SAEs by vector-field learning, and
+  `scripts/pendulum/README.md` describes it, its evaluation scripts and the trained left-inverse SAEs
+  under `weights/vector_field/`.
 
 `docs/` builds the MNIST tutorial, the pendulum page and the figures for the numerical experiment.
 The figures are drawn from CSVs checked in under `docs/src/data/` and the pendulum page integrates

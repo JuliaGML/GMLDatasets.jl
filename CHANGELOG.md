@@ -10,6 +10,16 @@ breaking release).
 
 ### Added
 
+- **Vector-field learning on the pendulum in `scripts/pendulum/`.** `fit_vector_field.jl` trains the
+  SAE or a `LeftInverseSymplecticAutoencoder` with its decoder on states of the pendulum's solution
+  manifold and the pendulum's vector field there, with a copy of the latent vector-field loss as the
+  runs were trained with it; `evaluate_losses.jl` prints its three errors for a trained network, and
+  `plot_vector_field.jl` evaluates the reduced model and draws the latent plane. The weights of four
+  left-inverse SAEs (the SAE's decoder, every gradient layer widened, each with a Stiefel and with a
+  biorthogonal lift), each a chain of four stages, are in `scripts/pendulum/weights/vector_field/`
+  with the SAE they start from. `scripts/Project.toml` gains `PoincareInvariants` and `QuadGK` and
+  requires `GeometricMachineLearning` 0.10.1, the first release with the biorthogonal lift.
+
 - **`onehotbatch(S, target)`**, which encodes the labels in a chosen element type. The one-argument
   form is unchanged and is now a forwarder to it, so the encoding keeps the label type by default.
   The output uses the same backend as `target`.
