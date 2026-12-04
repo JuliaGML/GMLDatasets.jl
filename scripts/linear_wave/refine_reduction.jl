@@ -7,14 +7,16 @@
 # The reduced model conserves H∘ℛ exactly, so a relative drift `hred_drift` above LW_REFINE_TOL
 # (default 0.1) along the reduced solution of `errors.jl` is an error of the implicit midpoint rule
 # at the FOM time step, not of the reduction. For each such row the reduced system is integrated
-# again with the step halved, Δt/k for k = 2, 4, …, LW_REFINE_MAX_K (default 64), until the drift
-# is at most LW_REFINE_TOL; the reduction error is then taken at the FOM times, every k-th reduced
-# step, with the formula of `errors.jl`. A row that does not reach the tolerance keeps the
-# finest step tried and is flagged with `converged = false`.
+# again with the step halved, Δt/k for k = 2, 4, … up to LW_REFINE_MAX_K (default 64), until the
+# drift is at most LW_REFINE_TOL; the reduction error is then taken at the FOM times, every k-th
+# reduced step, with the formula of `errors.jl`. A drift that is not finite counts as above the
+# tolerance. A row that does not reach the tolerance keeps the finest step tried and is flagged with
+# `converged = false`.
 #
 # Reads `$(LW_OUTPUT_DIR)/errors$(LW_TAG).csv` and writes `errors$(LW_TAG)_refined.csv`: every row
 # of the input, with the columns `step_division` (k, 1 for a row that was not refined) and
-# `converged`.
+# `converged`. The settings of the run, `LW_ARCH` and the epochs among them, must be those that
+# `errors$(LW_TAG).h5` records, so that the networks loaded are the ones `errors.jl` evaluated.
 
 using GeometricIntegrators: ImplicitMidpoint, integrate
 using LinearAlgebra: norm
@@ -23,6 +25,19 @@ include(joinpath(@__DIR__, "common.jl"))
 
 const REFINE_TOL = parse(Float64, get(ENV, "LW_REFINE_TOL", "0.1"))
 const REFINE_MAX_K = parse(Int, get(ENV, "LW_REFINE_MAX_K", "64"))
+REFINE_MAX_K ≥ 1 || error("LW_REFINE_MAX_K must be at least 1, not $REFINE_MAX_K")
+above_tol(drift) = !(drift <= REFINE_TOL)  # true for NaN
+
+# The settings `errors.jl` ran with, against those of this run.
+HDF5.h5open(errors_path("h5"), "r") do file
+    attributes = HDF5.attributes(file)
+    for (k, v) in pairs(settings())
+        key, value = string(k), v isa Bool ? Int(v) : v
+        haskey(attributes, key) || error("$(errors_path("h5")) does not record $key")
+        read(attributes[key]) == value ||
+            error("$(errors_path("h5")) has $key = $(read(attributes[key])), this run $value")
+    end
+end
 
 function read_rows(path)
     lines = readlines(path)
@@ -67,23 +82,28 @@ function reduced_at_step(network, μ, k)
     drift, e_red
 end
 
-todo = [i for (i, r) in enumerate(rows) if r.method != "PSD" && r.hred_drift > REFINE_TOL]
+all(r -> r.method in ("PSD", method_name()), rows) ||
+    error("$(errors_path("csv")) holds methods other than PSD and $(method_name())")
+todo = [i for (i, r) in enumerate(rows) if r.method != "PSD" && above_tol(r.hred_drift)]
 println(length(todo), " of ", length(rows), " rows have an H∘ℛ drift above ", REFINE_TOL)
-out = Vector{Any}([merge(r, (step_division = 1, converged = r.hred_drift <= REFINE_TOL))
+out = Vector{Any}([merge(r, (step_division = 1, converged = !above_tol(r.hred_drift)))
                    for r in rows])
+for r in rows[todo]
+    check_sae_metadata(sae_path(r.n, r.seed), r.n, r.seed)
+end
 Threads.@threads for i in todo
     r = rows[i]
     network = load_network(sae_path(r.n, r.seed), r.n)
     k, drift, e_red = 1, r.hred_drift, r.reduction_error
-    while drift > REFINE_TOL && k < REFINE_MAX_K
+    while above_tol(drift) && 2k <= REFINE_MAX_K
         k *= 2
         drift, e_red = reduced_at_step(network, r.mu, k)
     end
     out[i] = merge(r, (reduction_error = e_red, hred_drift = drift, step_division = k,
-        converged = drift <= REFINE_TOL))
+        converged = !above_tol(drift)))
     @printf("%s n = %2d μ = %.3f: e_red %.3e → %.3e at Δt/%d, drift %.1e → %.1e%s\n",
         r.method, r.n, r.mu, r.reduction_error, e_red, k, r.hred_drift, drift,
-        drift <= REFINE_TOL ? "" : " (not converged)")
+        above_tol(drift) ? " (not converged)" : "")
 end
 
 path = replace(errors_path("csv"), r"\.csv$" => "_refined.csv")

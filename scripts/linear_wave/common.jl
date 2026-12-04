@@ -76,7 +76,7 @@ function settings()
 end
 
 """
-    architecture(n)
+    sae_architecture(n)
 
 The symplectic autoencoder from the full dimension `2N` to the reduced dimension `2n`. The encoder is
 four gradient layers of width `2N` (upscaled five times) and one PSD-like layer; the decoder is two
@@ -90,7 +90,7 @@ function sae_architecture(n::Integer)
         sympnet_upscale = 5, activation = tanh)
 end
 
-# `LW_ARCH=leftinverse` trains left-inverse SAEs in place of the SAE: the decoder of `architecture(n)`,
+# `LW_ARCH=leftinverse` trains left-inverse SAEs in place of the SAE: the decoder of `sae_architecture(n)`,
 # two gradient layers of width 2n, the lift and LW_LI_AMBIENT gradient layers of width 2N (1, the
 # decoder's; 5 gives the SAE's number of weights but those of its encoder's PSD-like layer), with the
 # encoder made of the inverses of these layers. `LW_BIORTHOGONAL=1` makes the lift biorthogonal.
@@ -104,36 +104,39 @@ BIORTHOGONAL && ARCH != "leftinverse" && error("LW_BIORTHOGONAL=1 needs LW_ARCH=
 const LI_UPSCALE = parse(Int, get(ENV, "LW_LI_UPSCALE", "5"))
 LI_UPSCALE != 5 && ARCH != "leftinverse" && error("LW_LI_UPSCALE needs LW_ARCH=leftinverse")
 
-function architecture(n::Integer, arch = ARCH)
-    arch == "sae" && return sae_architecture(n)
+function architecture(n::Integer)
+    ARCH == "sae" && return sae_architecture(n)
     LeftInverseSymplecticAutoencoder(2N, 2n; n_blocks = 2, n_layers = 2,
         n_ambient_layers = LI_AMBIENT, sympnet_upscale = LI_UPSCALE, activation = tanh,
         biorthogonal = BIORTHOGONAL)
 end
 
 "The name of the networks of `LW_ARCH`: sae, or li_a1 and li_bio_a5 and so on, with `_u25` for `LW_LI_UPSCALE=25`."
-arch_name(arch = ARCH) = arch == "sae" ? "sae" :
-                         @sprintf("li%s_a%d%s", BIORTHOGONAL ? "_bio" : "", LI_AMBIENT,
-                             LI_UPSCALE == 5 ? "" : "_u$(LI_UPSCALE)")
+arch_name() = ARCH == "sae" ? "sae" :
+              @sprintf("li%s_a%d%s", BIORTHOGONAL ? "_bio" : "", LI_AMBIENT,
+                  LI_UPSCALE == 5 ? "" : "_u$(LI_UPSCALE)")
 
-function sae_path(n, seed, epochs = N_EPOCHS; arch = ARCH)
+"The `method` that `errors.jl` writes for the networks of `LW_ARCH`: SAE, or `arch_name()`."
+method_name() = ARCH == "sae" ? "SAE" : arch_name()
+
+function sae_path(n, seed, epochs = N_EPOCHS)
     joinpath(OUTPUT_DIR, "weights",
-        @sprintf("%s_n%02d_seed%d_e%04d%s.h5", arch_name(arch), n, seed, epochs,
+        @sprintf("%s_n%02d_seed%d_e%04d%s.h5", arch_name(), n, seed, epochs,
             WARM_START ? "_warm" : ""))
 end
 
 """
-    load_network(path, n, arch = ARCH)
+    load_network(path, n)
 
-The network saved at `path`. A left-inverse SAE has no `Chain` for `load(NeuralNetwork, …)`, so it
-is built and its parameters are read alone.
+The network of `LW_ARCH` saved at `path`. A left-inverse SAE has no `Chain` for
+`load(NeuralNetwork, …)`, so it is built and its parameters are read alone.
 """
-function load_network(path, n, arch = ARCH)
-    arch == "sae" && return load(NeuralNetwork, path, sae_architecture(n))
-    network = NeuralNetwork(architecture(n, arch), CPU(), Float64)
+function load_network(path, n)
+    ARCH == "sae" && return load(NeuralNetwork, path, sae_architecture(n))
+    network = NeuralNetwork(architecture(n), CPU(), Float64)
     ps = GeometricMachineLearning.params(network)
     ps0 = load(GeometricMachineLearning.NetworkParameters, path)
-    Set(keys(ps)) == Set(keys(ps0)) || error("$path does not hold a network of $(arch_name(arch))")
+    Set(keys(ps)) == Set(keys(ps0)) || error("$path does not hold a network of $(arch_name())")
     for k in keys(ps), l in keys(ps[k])
         size(ps[k][l]) == size(ps0[k][l]) || error("$path: $k.$l has another size")
         copyto!(ps[k][l], ps0[k][l])
@@ -171,7 +174,8 @@ identity. The network is then the PSD, so training starts from the PSD's error, 
 with respect to the scales is not zero, so the gradient layers become active as it proceeds.
 """
 function warm_start!(network, psd)
-    ARCH == "leftinverse" && return warm_start_left_inverse!(network, psd)
+    network.architecture isa LeftInverseSymplecticAutoencoder &&
+        return warm_start_left_inverse!(network, psd)
     psd_weights = [p.weight for p in values(psd.params)]
     k = 0
     for (layer, p) in zip(network.model.layers, values(network.params))

@@ -7,12 +7,12 @@ in the `scripts/` environment.
 
 | script | does | writes to `LW_OUTPUT_DIR` |
 |:--|:--|:--|
-| `train_sae.jl` | trains one SAE per reduced dimension `2n` and seed, started at the PSD of that dimension | `weights/sae_nXX_seedS_eEEEE_warm.h5` (weights, loss history, settings, package versions), after `LW_N_EPOCHS` epochs and at every epoch count in `LW_CHECKPOINTS` |
+| `train_sae.jl` | trains one SAE per reduced dimension `2n` and seed, started at the PSD of that dimension | `weights/sae_nXX_seedS_eEEEE_warm.h5`, or `li_…` with `LW_ARCH=leftinverse` (weights, loss history, settings, package versions), after `LW_N_EPOCHS` epochs and at every epoch count in `LW_CHECKPOINTS` |
 | `errors.jl` | fits the PSD of each dimension, and computes the projection and reduction errors of every reduction at the test wave speeds, with the reduced model of `HRedSys` integrated by the implicit midpoint rule | `errors$(LW_TAG).csv`, `errors$(LW_TAG).h5` |
 | `plot_waves.jl` | the FOM solution for three wave speeds at three times | `wave_plot.h5`, `wave_plot.pdf` |
 | `plot_errors.jl` | the errors against `n`, one panel per test wave speed, from `errors$(LW_TAG).h5` | `errors$(LW_TAG).pdf` |
-| `check_left_inverse.jl` | with `LW_ARCH=leftinverse`: checks that the warm start reproduces the PSD and that the encoder inverts the decoder, and prints the number of weights against the SAE's | nothing |
-| `refine_reduction.jl` | integrates the reduced model again, with the step halved, for every row of `errors$(LW_TAG).csv` whose `hred_drift` exceeds `LW_REFINE_TOL` | `errors$(LW_TAG)_refined.csv` |
+| `check_left_inverse.jl` | with `LW_ARCH=leftinverse`: checks that the warm start reproduces the PSD and that the encoder inverts the decoder, at the warm start and with every gradient layer active and, for a biorthogonal lift, `Φ ≠ Ψ`, and prints the number of weights against the SAE's | nothing |
+| `refine_reduction.jl` | integrates the reduced model again, with the step halved, for every row of `errors$(LW_TAG).csv` but the PSD's whose `hred_drift` exceeds `LW_REFINE_TOL` or is not finite; the run's settings must be those of `errors$(LW_TAG).h5` | `errors$(LW_TAG)_refined.csv` |
 
 `common.jl` holds the settings, the architecture and the helpers they share.
 
@@ -79,7 +79,7 @@ settings and the package versions it was produced with.
 | `LW_LI_AMBIENT` | `1` | `LW_ARCH=leftinverse`: gradient layers of width `2N` after the lift |
 | `LW_LI_UPSCALE` | `5` | `LW_ARCH=leftinverse`: the upscaling factor of every gradient layer |
 | `LW_BIORTHOGONAL` | `0` | `LW_ARCH=leftinverse`: `1` makes the lift biorthogonal |
-| `LW_REFINE_TOL`, `LW_REFINE_MAX_K` | `0.1`, `64` | `refine_reduction.jl`: the largest relative drift of `H∘ℛ` kept, and the finest step `Δt/LW_REFINE_MAX_K` tried |
+| `LW_REFINE_TOL`, `LW_REFINE_MAX_K` | `0.1`, `64` | `refine_reduction.jl`: the largest relative drift of `H∘ℛ` kept, and the bound on the finest step tried, `Δt/k` with `k` the largest power of two up to `LW_REFINE_MAX_K` |
 
 The SAE is `SymplecticAutoencoder(2N, 2n; n_encoder_layers = 4, n_encoder_blocks = 2,
 n_decoder_layers = 2, n_decoder_blocks = 2, n_decoder_output_layers = 1, sympnet_upscale = 5)`:

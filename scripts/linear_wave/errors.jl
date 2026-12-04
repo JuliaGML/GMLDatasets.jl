@@ -47,7 +47,7 @@ for n in HALF_REDUCED_DIMS
         path = sae_path(n, seed)
         isfile(path) || error("$path is missing; run train_sae.jl first")
         check_sae_metadata(path, n, seed)
-        push!(reductions, (ARCH == "sae" ? "SAE" : arch_name(), n, seed, load_network(path, n)))
+        push!(reductions, (method_name(), n, seed, load_network(path, n)))
     end
 end
 

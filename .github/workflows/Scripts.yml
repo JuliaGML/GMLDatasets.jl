@@ -64,3 +64,15 @@ jobs:
                   julia --project=scripts --startup-file=no scripts/linear_wave/errors.jl
                   julia --project=scripts --startup-file=no scripts/linear_wave/plot_waves.jl
                   julia --project=scripts --startup-file=no scripts/linear_wave/plot_errors.jl
+            - name: The linear-wave experiment with a biorthogonal left-inverse SAE, at token sizes
+              env:
+                  LW_SMOKE: "1"
+                  LW_ARCH: leftinverse
+                  LW_BIORTHOGONAL: "1"
+                  LW_TAG: _li_bio_a1
+              run: |
+                  julia --project=scripts --startup-file=no scripts/linear_wave/check_left_inverse.jl
+                  julia --project=scripts --startup-file=no scripts/linear_wave/train_sae.jl
+                  julia --project=scripts --startup-file=no scripts/linear_wave/errors.jl
+                  julia --project=scripts --startup-file=no scripts/linear_wave/refine_reduction.jl
+                  julia --project=scripts --startup-file=no scripts/linear_wave/plot_errors.jl
