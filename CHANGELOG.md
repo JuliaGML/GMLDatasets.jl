@@ -10,6 +10,15 @@ breaking release).
 
 ### Added
 
+- **Left-inverse SAEs in `scripts/linear_wave/`.** `LW_ARCH=leftinverse` trains and evaluates
+  `LeftInverseSymplecticAutoencoder` in place of the SAE, with `LW_LI_AMBIENT` gradient layers of
+  width `2N`, every gradient layer upscaled `LW_LI_UPSCALE` times, and a biorthogonal lift with
+  `LW_BIORTHOGONAL=1`; the warm start makes it the PSD. `check_left_inverse.jl` checks the warm
+  start and the left inverse before a run, and `refine_reduction.jl` integrates the reduced model
+  again at a finer step where `H∘ℛ` drifts by more than `LW_REFINE_TOL`. `scripts/Project.toml`
+  requires `GeometricMachineLearning` 0.10.1, the first release with a biorthogonal lift, and the
+  `Scripts` workflow runs the experiment with a biorthogonal left-inverse SAE at token sizes.
+
 - **`onehotbatch(S, target)`**, which encodes the labels in a chosen element type. The one-argument
   form is unchanged and is now a forwarder to it, so the encoding keeps the label type by default.
   The output uses the same backend as `target`.
@@ -417,6 +426,11 @@ breaking release).
   the fix is to bring it into the installer's scope, **not** to hand-copy
   `Knowledge/AI/githooks/workflows/TagBot.yml` back — hand-copying is the drift the installer
   exists to prevent.
+
+### Fixed
+
+- **The formula for the errors in `scripts/linear_wave/README.md` and `errors.jl`** is the one
+  `GeometricMachineLearning` computes, with the norms of `q` and `p` added, not their squares.
 
 ### Added
 

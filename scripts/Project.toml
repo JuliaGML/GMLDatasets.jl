@@ -58,7 +58,7 @@ Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 GMLDatasets = {path = ".."}
 
 [compat]
-GeometricMachineLearning = "0.10"
+GeometricMachineLearning = "0.10.1"
 GeometricOptimizers = "0.10"
 NeuralNetworkParameters = "0.5"
 ReducedComplexityModeling = "0.6"

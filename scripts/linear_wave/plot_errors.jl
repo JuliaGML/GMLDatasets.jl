@@ -5,7 +5,8 @@
 #
 # Reads `$(LW_OUTPUT_DIR)/errors$(LW_TAG).h5` and writes `errors$(LW_TAG).pdf`, drawn at its printed
 # width (`LW_WIDTH_PT`, default a 16 cm text width) with 10 pt text. The errors are on a logarithmic
-# scale, shared by all panels. With several seeds the SAE markers are the median and bars span the
+# scale, shared by all panels. The networks are those of `LW_ARCH`, labeled by `method_name()`.
+# With several seeds their markers are the median and bars span the
 # smallest to the largest seed; with one seed there are no bars. PSD is deterministic. The panels
 # are labeled below, and the legend under them names the markers.
 
@@ -44,7 +45,7 @@ for (k, μ) in pairs(mus)
         psd = [only(select("PSD", μ, n))[field] for n in ns]
         scatter!(ax, ns .- 0.12, psd; color = orange, marker = marker, markersize = 7)
 
-        sae = [[r[field] for r in select("SAE", μ, n)] for n in ns]
+        sae = [[r[field] for r in select(method_name(), μ, n)] for n in ns]
         mid = median.(sae)
         # range bars only where there is more than one seed to span
         any(length.(sae) .> 1) && rangebars!(ax, ns .+ 0.12, minimum.(sae), maximum.(sae);
@@ -66,7 +67,7 @@ legend_entries = [
     MarkerElement(; color = green, marker = :xcross, markersize = 7),
     MarkerElement(; color = green, marker = :circle, markersize = 7)]
 Legend(fig[2 * cld(length(mus), n_cols) + 1, 1:n_cols], legend_entries,
-    ["PSD projection", "PSD reduction", "SAE projection", "SAE reduction"];
+    ["PSD projection", "PSD reduction", "$(method_name()) projection", "$(method_name()) reduction"];
     orientation = :horizontal, nbanks = 2, framevisible = false,
     padding = (0, 0, 0, 0))
 rowgap!(fig.layout, 2)
