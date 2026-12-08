@@ -418,6 +418,13 @@ breaking release).
   `Knowledge/AI/githooks/workflows/TagBot.yml` back — hand-copying is the drift the installer
   exists to prevent.
 
+### Fixed
+
+- **The documentation build.** The MNIST tutorial linked `read_idx` with an unqualified `@ref`.
+  The page has no `CurrentModule`, so Documenter looked the name up in `Main`, where the
+  unexported `read_idx` is not defined, and `makedocs` stopped on `:cross_references`. The link now
+  names `GMLDatasets.read_idx`, whose docstring the `@autodocs` block of the home page renders.
+
 ### Added
 
 - **`src/pendulum.jl`**, new: `pendulum`, `angular_to_euclidean`, `euclidean_to_angular` and
