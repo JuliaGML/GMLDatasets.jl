@@ -15,7 +15,7 @@ GeometricSolutions = "7843afe4-64f4-4df4-9231-049495c56661"
 KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
 
 [compat]
-AbstractNeuralNetworks = "0.10"
+AbstractNeuralNetworks = "0.10, 0.11"
 CodecZlib = "0.7.5"
 DataDeps = "0.7.14, 1"
 GeometricEquations = "0.21.5"
