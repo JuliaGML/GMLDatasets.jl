@@ -10,6 +10,13 @@ breaking release).
 
 ### Added
 
+- **`test/quality/explicit_imports.jl`**, in the `core` group, checking `GMLDatasets` with
+  `ExplicitImports.test_explicit_imports` (`ExplicitImports` `"1.15"` in `test/Project.toml`).
+  `no_implicit_imports` is disabled while `src/GMLDatasets.jl` imports `KernelAbstractions`
+  implicitly; `all_qualified_accesses_via_owners` ignores `KernelAbstractions.zeros` (owned by
+  `KernelInterface`, which is not a direct dependency), and `all_qualified_accesses_are_public`
+  ignores `GeometricProblems.LinearWave.initial_condition` and `KernelAbstractions.zeros`.
+
 - **`onehotbatch(S, target)`**, which encodes the labels in a chosen element type. The one-argument
   form is unchanged and is now a forwarder to it, so the encoding keeps the label type by default.
   The output uses the same backend as `target`.
