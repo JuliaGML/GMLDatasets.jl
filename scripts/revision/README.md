@@ -43,7 +43,8 @@ hold today:** the gradient arrives on the host, for a defect in the packages tha
 [`GeometricMachineLearning` #258](https://github.com/JuliaGNI/GeometricMachineLearning.jl/issues/258)
 and [`AbstractNeuralNetworks` #39](https://github.com/JuliaGNI/AbstractNeuralNetworks.jl/issues/39) —
 and `GeometricOptimizers` 0.9 and 0.10 refuse a host gradient at a device point. On a CUDA host the
-preflight therefore stops, and the pendulum stage cannot run, until those are fixed (issue #70). The image stages never take this path and are unaffected.
+preflight therefore stops, and the pendulum stage cannot run, until those are fixed (issue #70).
+The image stages never take this path and are unaffected.
 
 The pendulum trainer records end-to-end time, host allocation, and GC time, but does not yet emit
 the image trainer's decomposed phase-timing fields. It must therefore not be used for a pendulum
