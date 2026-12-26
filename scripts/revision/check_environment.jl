@@ -50,7 +50,7 @@ println("neural_network_parameters_version=", pkgversion(NeuralNetworkParameters
 # with `ArgumentError: mixed backends`, and the pullback hands it a host gradient until
 # JuliaGNI/GeometricMachineLearning.jl#258 and JuliaGNI/AbstractNeuralNetworks.jl#39 close. The
 # probe passes a host array on purpose, so it needs a device gradient from the pullback once those
-# close (K5 in `KNOWN_ISSUES.md`).
+# close (issue #70).
 if functional
     let Q = Matrix(qr!(randn(Float32, 4, 2)).Q)[:, 1:2], Y = StiefelManifold(CUDA.cu(Q)),
         ps = NetworkParameters((weight = Y,))
