@@ -1,0 +1,1 @@
+- **Compat-only bump: `GeometricIntegrators` `[compat]` now accepts `0.20` alongside `0.18.6`, `0.19`, and `0.21`.** No code or behaviour changes.
